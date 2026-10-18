@@ -1,0 +1,12 @@
+/obj/
+# Apple II ROMs and disk images for testing: copyrighted, never committed.
+/roms/
+*.rom
+*.fw
+*.dsk
+*.do
+*.po
+*.nib
+*.woz
+*.2mg
+*.hdv
