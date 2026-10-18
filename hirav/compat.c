@@ -352,26 +352,8 @@ __attribute__((constructor)) static void make_ctype(void)
  *  libgcc's 64-bit helpers
  */
 
-unsigned long long __udivdi3(unsigned long long n, unsigned long long d)
-{
-	if (!d) return ~0ull;
-	if (!(n >> 32) && !(d >> 32)) return (unsigned)n / (unsigned)d;
-	unsigned long long q = 0, r = 0;
-	for (int i = 63; i >= 0; --i) {
-		r = (r << 1) | ((n >> i) & 1u);
-		if (r >= d) { r -= d; q |= 1ull << i; }
-	}
-	return q;
-}
-unsigned long long __umoddi3(unsigned long long n, unsigned long long d) { return n - __udivdi3(n, d) * d; }
-long long __divdi3(long long n, long long d)
-{
-	const int neg = (n < 0) != (d < 0);
-	const unsigned long long q = __udivdi3(n < 0 ? 0ull - (unsigned long long)n : (unsigned long long)n,
-	                                       d < 0 ? 0ull - (unsigned long long)d : (unsigned long long)d);
-	return neg ? -(long long)q : (long long)q;
-}
-long long __moddi3(long long n, long long d) { return n - __divdi3(n, d) * d; }
+// 64-bit division (__udivdi3 and its kin): user/div64.cpp, linked into every program.
+
 
 // float <-> 64-bit integers, through double and two 32-bit halves (the A25's
 // own conversions do 32 bits)
