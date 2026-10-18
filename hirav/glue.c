@@ -78,10 +78,9 @@ miiv_init(
 		return 1;
 	}
 	mii_init(s_mii);
-	if (disk2 && mii_slot_drv_register(s_mii, 6, "disk2") < 0)
-		say("miiv: no Disk II in slot 6");
-	if (mii_slot_drv_register(s_mii, 7, "smartport") < 0)
-		say("miiv: no SmartPort in slot 7");
+	// The cards go in with their first disk (miiv_drive): a //e with an
+	// empty Disk II waits for it forever, its motor on (and its sequencer
+	// running every cycle); with none it starts Applesoft.
 	return 0;
 }
 
@@ -93,8 +92,14 @@ miiv_drive(
 {
 	if (!s_mii || slot < 1 || slot > 7 || drive < 1 || drive > 2)
 		return 1;
-	if (!mii_slot_drv_get(s_mii, slot))
-		return 1;
+	if (!mii_slot_drv_get(s_mii, slot)) {
+		if (slot == 6 && !s_disk2.rom)
+			return 1;		// no Disk II boot ROM
+		if (slot != 6 && slot != 7)
+			return 1;
+		if (mii_slot_drv_register(s_mii, slot, slot == 6 ? "disk2" : "smartport") < 0)
+			return 1;
+	}
 	mii_slot_command(s_mii, slot, MII_SLOT_DRIVE_LOAD + drive - 1, (void *)path);
 	// loaded if a file is now in a drive of that slot
 	for (mii_dd_t *dd = s_mii->dd.drive; dd; dd = dd->next)

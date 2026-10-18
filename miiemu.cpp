@@ -1,11 +1,11 @@
-// miiemu -- MIIemu.app: Michel Pollet's mii_emu, an enhanced Apple //e with
+// miiemu -- MIIemu.app ("MIIemu"): Michel Pollet's mii_emu, an enhanced Apple //e with
 // 128K, a Disk II and a SmartPort hard disk, in a window.
 //
-//   MIIemu                       the //e, booting from nothing (the "Apple //e" screen)
+//   MIIemu                       the //e with no disk cards: Applesoft's ] prompt
 //   MIIemu DOS33.dsk             a floppy in slot 6, drive 1, booted
 //   MIIemu A.dsk B.dsk           ...and one in drive 2
-//   MIIemu Games.po              a ProDOS hard disk image (over 140K) in slot 7, booted
-//   MIIemu Games.po +Q           ...and Q typed 5 s in (a menu's choice)
+//   MIIemu games                 games.po, a ProDOS hard disk image (over 140K), in slot 7, booted
+//   MIIemu games +Q              ...and Q typed 5 s in (a menu's choice: Lode Runner)
 //   MIIemu dos33 +RUN HELLO|     ...everything after the + is typed, | a RETURN
 //
 // THE CORE is mii's (MIIemu/mii/, MIIemu/README.hira-v.md), the machine around
@@ -501,7 +501,7 @@ int umain(const Args& args) {
     if (miiv_init(rom_size == 32768 ? rom + 16384 : rom, video, disk2, say, verbose[0] == 'y')) return 1;
 
     static char paths[2][kPath];
-    char title[usys::kTitleMax] = "MII";
+    char title[usys::kTitleMax] = "MIIemu";
     u32 disks = 0;
     for (u32 a = 1; a < args.count(); ++a) {
         char arg[kPath] = {};
@@ -532,8 +532,8 @@ int umain(const Args& args) {
         if (miiv_drive(slot, drive, path)) { Line().s("miiemu: ").s(path).s(" could not be loaded").out(); return 1; }
         Line().s("miiemu: ").s(path).s(" in slot ").d(u32(slot)).s(", drive ").d(u32(drive)).out();
         if (i == 1) {
-            // "MII - DOS33" for DOS33.dsk (the file's name, without folder or
-            // extension); just "MII" with no disk.
+            // "MIIemu - DOS33" for DOS33.dsk (the file's name, without folder or
+            // extension); just "MIIemu" with no disk.
             const char* name = path;
             for (const char* s = path; *s; ++s) if (*s == '/') name = s + 1;
             u32 end = u::strlen(name);

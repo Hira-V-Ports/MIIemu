@@ -11,15 +11,15 @@ extern "C" {
 // The machine, an enhanced Apple //e with 128K (and mii's RAMWorks), from the
 // ROMs: the system's (16 KiB, $C000-$FFFF), the video's (4 KiB, the
 // characters), the Disk II's boot ROM (256 bytes; null: no Disk II). The
-// machine keeps pointers to them: they must live as long as it does. Slot 6
-// is the Disk II, slot 7 mii's SmartPort hard disk, and a No Slot Clock is
-// fitted. `log` gets mii's messages if `verbose`. Nonzero if a ROM is wrong.
+// machine keeps pointers to them: they must live as long as it does. A No
+// Slot Clock is fitted; the disk cards go in with their first disk
+// (miiv_drive): with none the //e starts Applesoft. `log` gets mii's messages if `verbose`. Nonzero if a ROM is wrong.
 int miiv_init(const uint8_t * rom, const uint8_t * video, const uint8_t * disk2,
               void (*log)(const char *), int verbose);
 
 // A disk image in a drive, before miiv_start: slot 6 drive 1 or 2 (a 140K
-// floppy: .dsk .do .po .nib .woz), or slot 7 drive 1 or 2 (a ProDOS hard disk:
-// .po .hdv .2mg). Read whole; ones the machine writes to are written back by
+// floppy: .dsk .do .po .nib .woz; the Disk II is fitted with it), or slot 7
+// drive 1 or 2 (a ProDOS hard disk: .po .hdv .2mg; mii's SmartPort card). Read whole; ones the machine writes to are written back by
 // miiv_save_disks. Nonzero if it could not be loaded.
 int miiv_drive(int slot, int drive, const char * path);
 

@@ -1,7 +1,8 @@
 # MIIemu.app: mii_emu on Hira-V
 
-An enhanced Apple //e with 128K (and mii's RAMWorks), a Disk II in slot 6, a
-SmartPort hard disk in slot 7 and a No Slot Clock, from Michel Pollet's
+An enhanced Apple //e with 128K (and mii's RAMWorks), a No Slot Clock, and,
+when given a disk, a Disk II in slot 6 or a SmartPort hard disk in slot 7
+(with no disk, no disk card: Applesoft's prompt, not a drive spinning), from Michel Pollet's
 [mii_emu](https://github.com/buserror/mii_emu) (MIT, `mii/LICENSE`), commit
 `cb27727b`. Its core is taken: the 65C02 (`mii_65c02*`), the machine and its
 memory (`mii.c`, `mii_bank.*`, `mii_slot.*`), the video (`mii_video.*`), the
