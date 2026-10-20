@@ -27,8 +27,9 @@
 //
 //   roms = /sd/roms/apple2/     where the ROMs are; one line a folder, in order
 //   disks = /sd/apple2/         where a bare disk name is looked for; likewise
-//   size = auto                 large (560 x 384), small (280 x 192), or auto:
-//                               large on a screen 600 wide or more
+//   size = auto                 large (2x), small (1x), or auto: 2x;
+//                               --1x .. --4x win over it (the Apple's 280 x 192,
+//                               N times as big), either cut to what the screen holds
 //
 // THE CLOCK. The //e makes 59.92 pictures a second; here one a display frame,
 // 60.000 (mii's video frame: 17030 cycles, so 0.1% fast). The speaker is
@@ -37,8 +38,13 @@
 // display frame: the display is the clock, as in QuickNES.app.
 //
 // THE PICTURE is mii's own (colour NTSC, double hi-res, 80 columns), 560 x
-// 192 palette indices: shown with each line twice (large), or every other
-// pixel (small, for the 480 x 272 LCD: 80 columns are then hard to read).
+// 192 palette indices, its pixels twice as tall as wide. N x is the Apple's
+// 280 x 192 shown N times as big:
+//
+//   1x  280 x 192: every other pixel (80 columns are then hard to read)
+//   2x  560 x 384: each line twice -- all of double hi-res and 80 columns
+//   3x  1x's canvas, the window manager's magnify x3 (840 x 576)
+//   4x  2x's canvas, magnified x2 (1120 x 768)
 //
 // THE KEYBOARD types characters, as the //e's does; Ctrl+letter its control
 // character. The keys with no character:
@@ -54,6 +60,7 @@
 // Every 10 s it says what a display frame's emulation took; on closing, what
 // it measured.
 #include "libu.hpp"
+#include "magnify.hpp"
 #include "ucfg.hpp"
 #include "hirav/miiv_api.h"
 #include "ui/fit.hpp"
@@ -92,7 +99,8 @@ u32       g_per = 0;
 i16       g_samples[2048];
 
 // The window.
-bool g_large = true;                      // 560 x 384, else 280 x 192
+bool g_large = true;                      // the canvas 560 x 384, else 280 x 192
+u32  g_mag = 1;                           // and the window manager's magnify of it
 u32  g_w = 2 * 280, g_h = 2 * 192;        // the picture's size in the window
 i32  g_win = -1;
 u8*  g_canvas = nullptr;
@@ -410,28 +418,32 @@ bool find(const char* arg, char* path) {
 // ---------------------------------------------------------------------------
 //  Setting up
 // ---------------------------------------------------------------------------
-bool open_window(const char* title, const ucfg::State& state) {
+bool open_window(const char* title, const ucfg::State& state, const Args& args) {
     usys::WmCreate req{};
     usys::WmGeometry geo{};
     const bool have_geo = wm_geometry(-1, &geo) == 0;
     char size[8] = "auto";
     g_config.get("size", size, sizeof size);
-    g_large = size[0] == 'l' || (size[0] != 's' && (!have_geo || geo.screen_w >= 600));
+    // N x the Apple's 280 x 192: --1x .. --4x, else the setting (auto: 2x),
+    // cut to what the screen holds (user/magnify.hpp)
+    const u32 n = magnify::choose(args, 280, 192, size[0] == 's' ? 1u : 2u, have_geo ? &geo : nullptr);
+    g_large = n == 2 || n == 4;
+    g_mag = n == 3 ? 3u : n == 4 ? 2u : 1u;
     g_w = g_large ? 560 : 280;
     g_h = g_large ? 384 : 192;
     req.w = g_w; req.h = g_h;
     req.bg = 0xFF000000u;
-    req.flags = usys::WM_INDEXED8 | usys::WM_FRAME_EVENTS;
+    req.flags = usys::WM_INDEXED8 | usys::WM_FRAME_EVENTS | magnify::flag(g_mag);
     req.buffers = kBuffers;
     if (have_geo) {
-        ui::fit::Place p{-1, -1, i32(g_w), i32(g_h)};
+        ui::fit::Place p{-1, -1, i32(g_w * g_mag), i32(g_h * g_mag)};    // the window: magnified
         state.get("main.x", p.x); state.get("main.y", p.y);
         if (p.x < 0 && p.y < 0) {
             p.x = (geo.screen_w - (p.w + geo.left + geo.right)) / 2;
             p.y = (geo.screen_h - (p.h + geo.top + geo.bottom)) / 2;
         }
         p = ui::fit::window(p, ui::fit::Screen{geo.screen_w, geo.screen_h, geo.left, geo.top, geo.right, geo.bottom});
-        req.x = p.x; req.y = p.y; req.w = u32(p.w); req.h = u32(p.h);
+        req.x = p.x; req.y = p.y;                                    // the canvas stays g_w x g_h
     } else {
         req.flags |= usys::WM_PLACE_AUTO;
     }
@@ -504,6 +516,7 @@ int umain(const Args& args) {
     char title[usys::kTitleMax] = "MIIemu";
     u32 disks = 0;
     for (u32 a = 1; a < args.count(); ++a) {
+        if (magnify::is_option(args[a])) continue;             // open_window's
         char arg[kPath] = {};
         args[a].copy_to(arg, kPath - 1);
         if (arg[0] == '+') {
@@ -547,7 +560,7 @@ int umain(const Args& args) {
     miiv_start();
     Line().s("miiemu: image at ").x(u32(uintptr_t(__image_start))).out();
 
-    if (!open_window(title, *state)) return 1;
+    if (!open_window(title, *state, args)) return 1;
     if (!open_sound()) { wm_destroy(g_win); return 1; }
 
     usys::AudioRing& h = g_abuf->h;
