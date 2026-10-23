@@ -86,7 +86,6 @@ constexpr u32 kRing = 4096;               // samples (mono): over 5 frames
 constexpr u32 kPath = 256;
 constexpr u8  kBlack = 0;                 // mii's colour 0
 constexpr u32 kReportFrames = 600;        // the periodic line: every 10 s
-constexpr u32 kExt = 0x100;               // keys.hpp: the E0 page of a Set-2 code
 
 struct alignas(16) AudioBuf {
     usys::AudioRing h;
@@ -223,20 +222,20 @@ void run_frame() {
 // ---------------------------------------------------------------------------
 //  Keys
 // ---------------------------------------------------------------------------
-// The joystick from the keypad (its Set-2 codes, Num Lock on or off).
+// The joystick from the keypad (by position: USB usages, Num Lock on or off).
 constexpr u32 kStickUp = 1, kStickDown = 2, kStickLeft = 4, kStickRight = 8, kStickB0 = 16, kStickB1 = 32;
 u32 stick_bits(u32 code) {
     switch (code) {
-    case 0x75: return kStickUp;                  // keypad 8
-    case 0x72: return kStickDown;                // keypad 2
-    case 0x6B: return kStickLeft;                // keypad 4
-    case 0x74: return kStickRight;               // keypad 6
-    case 0x6C: return kStickUp | kStickLeft;     // keypad 7
-    case 0x7D: return kStickUp | kStickRight;    // keypad 9
-    case 0x69: return kStickDown | kStickLeft;   // keypad 1
-    case 0x7A: return kStickDown | kStickRight;  // keypad 3
-    case 0x70: case 0x73: return kStickB0;       // keypad 0, 5
-    case 0x71: return kStickB1;                  // keypad .
+    case usys::HID_KEY_KP_8: return kStickUp;                  // keypad 8
+    case usys::HID_KEY_KP_2: return kStickDown;                // keypad 2
+    case usys::HID_KEY_KP_4: return kStickLeft;                // keypad 4
+    case usys::HID_KEY_KP_6: return kStickRight;               // keypad 6
+    case usys::HID_KEY_KP_7: return kStickUp | kStickLeft;     // keypad 7
+    case usys::HID_KEY_KP_9: return kStickUp | kStickRight;    // keypad 9
+    case usys::HID_KEY_KP_1: return kStickDown | kStickLeft;   // keypad 1
+    case usys::HID_KEY_KP_3: return kStickDown | kStickRight;  // keypad 3
+    case usys::HID_KEY_KP_0: case usys::HID_KEY_KP_5: return kStickB0;       // keypad 0, 5
+    case usys::HID_KEY_KP_PERIOD: return kStickB1;                  // keypad .
     }
     return 0;
 }
@@ -271,7 +270,7 @@ int named(u32 key) {
 void key(const usys::WmEvent& e) {
     using namespace usys;
     const bool down = e.y & KEY_PRESSED;
-    const u32 code = e.a & 0x1FFu;
+    const u32 code = usys::key_usage(e.a);
     if (u32 bits = stick_bits(code)) { stick(bits, down); return; }
     // the Apple keys: held, not typed
     if (e.x == KEY_LALT || e.x == KEY_RALT || e.x == KEY_LGUI || e.x == KEY_RGUI) {
