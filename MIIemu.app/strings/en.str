@@ -1,0 +1,4 @@
+# MIIemu.app's words, in English. The window shows only the machine's screen;
+# its title is the disk's name.
+info.name        = MIIemu
+info.description = An Apple //e: MIIemu.app DISK.dsk or HARDDISK.po.

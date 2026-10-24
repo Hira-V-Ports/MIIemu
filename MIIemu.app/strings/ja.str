@@ -1,0 +1,3 @@
+# MIIemu.app の言葉、日本語。ウィンドウはマシンの画面だけ、題はディスクの名前。
+info.name        = MIIemu
+info.description = Apple //e：MIIemu.app ディスク.dsk、ハードディスク.po
