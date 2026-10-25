@@ -25,9 +25,9 @@
 //
 // THE SETTINGS, /sd/config/MIIemu/app.cfg over app.base.cfg (ucfg):
 //
-//   roms = /sd/roms/apple2/     where the ROMs are; one line a folder, in order
-//   disks = /sd/apple2/         where a bare disk name is looked for; likewise
-//   size = auto                 large (2x), small (1x), or auto: 2x;
+//   roms = /sd/data/roms/apple2/     where the ROMs are; one line a folder, in order
+//   disks = /sd/data/assets/apple2/  where a bare disk name is looked for; likewise
+//   size = auto                      large (2x), small (1x), or auto: 2x;
 //                               --1x .. --4x win over it (the Apple's 280 x 192,
 //                               N times as big), either cut to what the screen holds
 //
@@ -384,7 +384,7 @@ template <class F> void each_folder(const char* key, const char* d1, const char*
 // A ROM by one of its names, `size` bytes (or `alt` bytes, for apple2e.rom).
 u8* load_rom(const char* const* names, u32 size, u32 alt, u32* got_size, const char* what, bool needed) {
     u8* found = nullptr;
-    each_folder("roms", "/sd/roms/apple2/", "/net/roms/apple2/", [&](const char* dir) {
+    each_folder("roms", "/net/data/roms/apple2/", "/sd/data/roms/apple2/", [&](const char* dir) {
         for (const char* const* n = names; *n && !found; ++n) {
             char path[kPath];
             join(path, kPath, dir, *n);
@@ -403,7 +403,7 @@ u8* load_rom(const char* const* names, u32 size, u32 alt, u32* got_size, const c
 bool find(const char* arg, char* path) {
     if (has_slash(arg)) { cat(path, kPath, arg); return exists(path); }
     bool found = false;
-    each_folder("disks", "/sd/apple2/", "/net/apple2/", [&](const char* dir) {
+    each_folder("disks", "/net/data/assets/apple2/", "/sd/data/assets/apple2/", [&](const char* dir) {
         if (found) return;
         for (const char* ext : { "", ".dsk", ".po", ".woz", ".nib", ".do", ".2mg", ".hdv" }) {
             join(path, kPath, dir, arg, ext);
@@ -424,7 +424,7 @@ bool open_window(const char* title, const ucfg::State& state, const Args& args) 
     char size[8] = "auto";
     g_config.get("size", size, sizeof size);
     // N x the Apple's 280 x 192: --1x .. --4x, else the setting (auto: 2x),
-    // cut to what the screen holds (user/magnify.hpp)
+    // cut to what the screen holds (apps/common/magnify.hpp)
     const u32 n = magnify::choose(args, 280, 192, size[0] == 's' ? 1u : 2u, have_geo ? &geo : nullptr);
     g_large = n == 2 || n == 4;
     g_mag = n == 3 ? 3u : n == 4 ? 2u : 1u;
