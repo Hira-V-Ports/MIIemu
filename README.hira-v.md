@@ -24,13 +24,22 @@ the Mockingboard (upstream's is still experimental), or its compiled-in ROMs
 | `miiemu.cpp` | the frontend: window, sound, keys, files, settings |
 | `host/miihost.c` | the same machine built for the host: the reference `emu/tests/miiemu.sh` holds the app to |
 
+## Status
+
+Built for both machines (`DYN_APPS` in `software/Makefile`). Checked in the
+emulator against the host reference (`emu/tests/miiemu.sh`). Not run yet on
+the Blackhole: its machine had no Apple ROMs on 2026-10-23
+(`hw_platform/blackhole/docs/Porting.md` §14). The picture is magnified by the
+window manager (`size` in the settings picks 1× or 2×; `--1x`..`--4x` to
+choose).
+
 ## The ROMs and disks
 
-None are in the repo (`.gitignore`). In a `roms` folder (`/sd/roms/apple2/`,
-`/net/roms/apple2/`): `apple2e_enhanced.rom` (16 KiB; or `apple2e.rom`,
+None are in the repo (`.gitignore`). In a `roms` folder
+(`/net/data/roms/apple2/`, `/sd/data/roms/apple2/`): `apple2e_enhanced.rom` (16 KiB; or `apple2e.rom`,
 32 KiB, its second half), `Apple2e_Enhanced_Video.rom` (4 KiB) and
 `disk2_16sec.fw` (256 bytes). AppleWin's names. Disks in a `disks` folder
-(`/sd/apple2/`, ...): `MIIemu.app dos33` boots `dos33.dsk`;
+(`/net/data/assets/apple2/`, `/sd/data/assets/apple2/`): `MIIemu.app dos33` boots `dos33.dsk`;
 `MIIemu.app Games.po +Q` types `Q` five seconds in.
 
 ## Changes to the core
@@ -40,7 +49,7 @@ Every one is under `#if defined( HIRAV )` and commented `Hira-V:`
 
 Porting:
 - `mii.h`, `mii.c`: RAMWorks' bank map as four 32-bit words (rv32 has no
-  `__int128`), the same 36 banks.
+  `__int128`; the RV64 build uses the same words), the same 36 banks.
 - `mii_dd.c`: a disk image read whole into the heap (no `mmap`), through
   `hirav_sys_*`; no `.miov` overlays. `glue.c` writes a changed image back.
 - `mii_video.c/.h`: the line renderers draw palette indices, 560 x 192 (no
@@ -71,5 +80,5 @@ every picture hash, every sample, a written disk image -- identical):
 
 - The Mockingboard, the mouse card, the Super Serial Card.
 - Disks written back only when the window closes (a power cut loses changes).
-- Speed on the board: in the emulator a frame is 4-6 ms, 9 ms while a floppy
+- Speed on the Tang board: in the emulator a frame is 4-6 ms, 9 ms while a floppy
   spins (the sequencer, two steps a cycle).
