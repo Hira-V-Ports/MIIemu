@@ -26,10 +26,10 @@ the Mockingboard (upstream's is still experimental), or its compiled-in ROMs
 
 ## Status
 
-Built for both machines (`DYN_APPS` in `software/Makefile`). Checked in the
-emulator against the host reference (`emu/tests/miiemu.sh`). Not run yet on
-the Blackhole: its machine had no Apple ROMs on 2026-10-23
-(`hw_platform/blackhole/docs/Porting.md` §14). The picture is magnified by the
+Built for both machines (`DYN_APPS` in `software/Makefile`), and tested working
+on both, the Tang and the Blackhole (2026-10-26). Checked in the emulator against
+the host reference (`emu/tests/miiemu.sh`); its speed on the board is not
+measured. The picture is magnified by the
 window manager (`size` in the settings picks 1× or 2×; `--1x`..`--4x` to
 choose).
 
