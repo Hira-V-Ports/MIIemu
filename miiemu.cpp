@@ -27,9 +27,6 @@
 //
 //   roms = /sd/data/roms/apple2/     where the ROMs are; one line a folder, in order
 //   disks = /sd/data/assets/apple2/  where a bare disk name is looked for; likewise
-//   size = auto                      large (2x), small (1x), or auto: 2x;
-//                               --1x .. --4x win over it (the Apple's 280 x 192,
-//                               N times as big), either cut to what the screen holds
 //
 // THE CLOCK. The //e makes 59.92 pictures a second; here one a display frame,
 // 60.000 (mii's video frame: 17030 cycles, so 0.1% fast). The speaker is
@@ -38,13 +35,13 @@
 // display frame: the display is the clock, as in QuickNES.app.
 //
 // THE PICTURE is mii's own (colour NTSC, double hi-res, 80 columns), 560 x
-// 192 palette indices, its pixels twice as tall as wide. N x is the Apple's
-// 280 x 192 shown N times as big:
-//
-//   1x  280 x 192: every other pixel (80 columns are then hard to read)
-//   2x  560 x 384: each line twice -- all of double hi-res and 80 columns
-//   3x  1x's canvas, the window manager's magnify x3 (840 x 576)
-//   4x  2x's canvas, magnified x2 (1120 x 768)
+// 192 palette indices, its pixels twice as tall as wide: the texture of a
+// canvas view, copied as it is, that the window manager draws as the Apple's
+// 280 x 192 picture at the window's size (apps/common/picture.hpp: any drag,
+// the window shrunk round the picture on release; Ctrl+F11 / Ctrl+F12 the
+// next whole size, 1/4 .. 4 times; --size=WxH or --size=I:O to open at a
+// size other than the last). 2x, 560 x 384, shows all of double hi-res and
+// 80 columns.
 //
 // THE KEYBOARD types characters, as the //e's does; Ctrl+letter its control
 // character. The keys with no character:
@@ -60,7 +57,7 @@
 // Every 10 s it says what a display frame's emulation took; on closing, what
 // it measured.
 #include "libu.hpp"
-#include "magnify.hpp"
+#include "picture.hpp"
 #include "ucfg.hpp"
 #include "hirav/miiv_api.h"
 #include "ui/fit.hpp"
@@ -98,16 +95,11 @@ u32       g_per = 0;
 i16       g_samples[2048];
 
 // The window.
-bool g_large = true;                      // the canvas 560 x 384, else 280 x 192
-u32  g_mag = 1;                           // and the window manager's magnify of it
-u32  g_w = 2 * 280, g_h = 2 * 192;        // the picture's size in the window
 i32  g_win = -1;
 u8*  g_canvas = nullptr;
 u32  g_stride = 0;
-u32  g_cw = 0, g_ch = 0;
-u32  g_canvas_id = 0;
-i32  g_ox = 0, g_oy = 0;
-u32  g_clear = 0;
+usys::uaddr_t g_canvas_id = 0;            // the canvas view's texture: what a present names
+picture::Window g_pic;                    // the window: the picture's view and its size
 i32  g_shown = -1;
 u32  g_queue[kBuffers] = {};
 u32  g_queued = 0;
@@ -127,13 +119,6 @@ void say(const char* s) { Line().s("miiemu: ").s(s).out(); }
 // ---------------------------------------------------------------------------
 //  The picture
 // ---------------------------------------------------------------------------
-void layout() {
-    g_ox = (i32(g_cw) - i32(g_w)) / 2;
-    g_oy = (i32(g_ch) - i32(g_h)) / 2;
-    if (g_ox > 0) g_ox &= ~3;
-    g_clear = (1u << kBuffers) - 1u;
-}
-
 bool busy(u32 b) {
     if (i32(b) == g_shown) return true;
     for (u32 i = 0; i < g_queued; ++i) if (g_queue[i] == b) return true;
@@ -161,29 +146,14 @@ void present(u32 b) {
     g_queue[g_queued++] = b;
 }
 
-// The picture's row `y` (in the window's size) from mii's 560 x 192.
-void row(u8* dst, const u8* src, u32 sx, u32 w) {
-    if (g_large) { memcpy(dst, src + sx, w); return; }
-    const u8* s = src + 2 * sx;
-    for (u32 x = 0; x < w; ++x) dst[x] = s[2 * x];
-}
-
+// mii's picture, 560 x 192 as it is, into a free buffer, presented.
 void picture() {
     ++g_pictures;
     const u32 b = free_buffer();
     if (b == kBuffers) { ++g_drops; return; }
-    u8* base = g_canvas + b * g_stride * g_ch;
-    if (g_clear >> b & 1u) { memset(base, kBlack, g_stride * g_ch); g_clear &= ~(1u << b); }
-    const u32 sx = g_ox < 0 ? u32(-g_ox) : 0u, sy = g_oy < 0 ? u32(-g_oy) : 0u;
-    const u32 dx = g_ox > 0 ? u32(g_ox) : 0u, dy = g_oy > 0 ? u32(g_oy) : 0u;
-    const u32 w = g_w - sx < g_cw - dx ? g_w - sx : g_cw - dx;
-    const u32 h = g_h - sy < g_ch - dy ? g_h - sy : g_ch - dy;
+    u8* dst = g_canvas + b * g_stride * MIIV_H;
     const u8* src = miiv_bitmap();
-    u8* dst = base + dy * g_stride + dx;
-    for (u32 y = 0; y < h; ++y, dst += g_stride) {
-        const u32 line = g_large ? (sy + y) / 2 : sy + y;
-        row(dst, src + line * MIIV_W, sx, w);
-    }
+    for (u32 y = 0; y < MIIV_H; ++y, dst += g_stride, src += MIIV_W) memcpy(dst, src, MIIV_W);
     present(b);
 }
 
@@ -268,6 +238,7 @@ int named(u32 key) {
 }
 
 void key(const usys::WmEvent& e) {
+    if (g_pic.key(e)) return;                         // Ctrl+F11 / Ctrl+F12: the next whole size (picture.hpp)
     using namespace usys;
     const bool down = e.y & KEY_PRESSED;
     const u32 code = usys::key_usage(e.a);
@@ -300,12 +271,6 @@ void release_all() {
     stick(0, false);
 }
 
-// A resize: the picture drawn at the largest whole scale that fits the window (magnify.hpp);
-// the canvas -- the machine's picture, its size -- is untouched.
-void resized(const usys::WmEvent& e) {
-    g_mag = magnify::fit(g_win, g_w, g_h, e.x, e.y);
-}
-
 u32  g_due = 0;
 bool g_ticked = false;
 u16  g_fc = 0;
@@ -325,7 +290,7 @@ void events(bool block) {
             case usys::WM_EV_KEY:   key(e); break;
             case usys::WM_EV_SHOWN: on_shown(u32(e.x)); break;
             case usys::WM_EV_FRAME: tick(u16(e.x)); break;
-            case usys::WM_EV_RESIZED: resized(e); break;
+            case usys::WM_EV_RESIZED: g_pic.resized(e); break;
             case usys::WM_EV_CLOSE: g_quit = true; break;
             case usys::WM_EV_FOCUS: if (!e.a) release_all(); break;
             case usys::WM_EV_LOST:  release_all(); break;
@@ -416,48 +381,26 @@ bool find(const char* arg, char* path) {
 // ---------------------------------------------------------------------------
 bool open_window(const char* title, const ucfg::State& state, const Args& args) {
     usys::WmCreate req{};
-    usys::WmGeometry geo{};
-    const bool have_geo = wm_geometry(-1, &geo) == 0;
-    char size[8] = "auto";
-    g_config.get("size", size, sizeof size);
-    // N x the Apple's 280 x 192: --1x .. --4x, else the setting (auto: 2x),
-    // cut to what the screen holds (apps/common/magnify.hpp)
-    const u32 n = magnify::choose(args, 280, 192, size[0] == 's' ? 1u : 2u, have_geo ? &geo : nullptr);
-    g_large = n == 2 || n == 4;
-    g_mag = n == 3 ? 3u : n == 4 ? 2u : 1u;
-    g_w = g_large ? 560 : 280;
-    g_h = g_large ? 384 : 192;
-    req.w = g_w; req.h = g_h;
-    req.bg = 0xFF000000u;
-    req.flags = usys::WM_INDEXED8 | usys::WM_FRAME_EVENTS;
-    req.buffers = kBuffers;
-    if (have_geo) {
-        ui::fit::Place p{-1, -1, i32(g_w * g_mag), i32(g_h * g_mag)};    // the window: magnified
-        state.get("main.x", p.x); state.get("main.y", p.y);
-        if (p.x < 0 && p.y < 0) {
-            p.x = (geo.screen_w - (p.w + geo.left + geo.right)) / 2;
-            p.y = (geo.screen_h - (p.h + geo.top + geo.bottom)) / 2;
-        }
-        p = ui::fit::window(p, ui::fit::Screen{geo.screen_w, geo.screen_h, geo.left, geo.top, geo.right, geo.bottom});
-        req.x = p.x; req.y = p.y;                                    // the canvas stays g_w x g_h
-    } else {
-        req.flags |= usys::WM_PLACE_AUTO;
-    }
-    magnify::apply(req, g_mag);
-    g_win = wm_create(&req);
-    if (g_win < 0) { Line().s("miiemu: no window: ").d(g_win).out(); return false; }
-    g_canvas = reinterpret_cast<u8*>(uintptr_t(req.canvas));
-    g_stride = req.stride;
-    g_cw = req.w; g_ch = req.h;
-    layout();
-    u32* pal = reinterpret_cast<u32*>(uintptr_t(req.palette));
+    // The Apple's 280 x 192 picture; the texture mii's 560 x 192.
+    req.bg = 0xFF000000u;                                           // the filler: the bars while it is resized
+    req.flags = usys::WM_FRAME_EVENTS;
+    g_pic.texture(MIIV_W, MIIV_H);
+    if (!g_pic.open(req, 280, 192, state, args, "miiemu")) return false;
+    g_win = g_pic.win;
+    usys::WmCanvas cq{};
+    cq.w = MIIV_W; cq.h = MIIV_H; cq.flags = usys::WM_INDEXED8; cq.buffers = kBuffers;
+    if (!g_pic.canvas(cq, "miiemu")) return false;
+    g_canvas = reinterpret_cast<u8*>(uintptr_t(cq.canvas));
+    g_canvas_id = cq.canvas;
+    g_stride = cq.stride;
+    u32* pal = reinterpret_cast<u32*>(uintptr_t(cq.palette));
     static u32 colours[128];
     miiv_palette(colours);
     for (u32 i = 0; i < 256; ++i) pal[i] = i < 128 ? colours[i] : 0xFF000000u;
     wm_title(g_win, ustr(title));
-    memset(g_canvas, kBlack, g_stride * g_ch);
-    g_clear &= ~1u;
+    memset(g_canvas, kBlack, g_stride * MIIV_H * kBuffers);
     present(0);
+    wm_present(g_win);                                              // and the window
     return true;
 }
 
@@ -513,7 +456,7 @@ int umain(const Args& args) {
     char title[usys::kTitleMax] = "MIIemu";
     u32 disks = 0;
     for (u32 a = 1; a < args.count(); ++a) {
-        if (magnify::is_option(args[a])) continue;             // open_window's
+        if (picture::is_option(args[a])) continue;             // open_window's
         char arg[kPath] = {};
         args[a].copy_to(arg, kPath - 1);
         if (arg[0] == '+') {
@@ -580,11 +523,7 @@ int umain(const Args& args) {
     const u32 underruns = g_abuf->h.underruns;
     audio_close(g_stream);
     if (const int saved = miiv_save_disks()) Line().s("miiemu: ").d(u32(saved)).s(" changed disk image(s) written back").out();
-    usys::WmGeometry geo{};
-    if (wm_geometry(g_win, &geo) == 0) {
-        state->set("main.x", geo.x); state->set("main.y", geo.y);
-        state->save();
-    }
+    g_pic.save(*state);                               // where it was and how big, for next time
     report(underruns);
     wm_destroy(g_win);
     return 0;

@@ -29,9 +29,15 @@ the Mockingboard (upstream's is still experimental), or its compiled-in ROMs
 Built for both machines (`DYN_APPS` in `software/Makefile`), and tested working
 on both, the Tang and the Blackhole (2026-10-26). Checked in the emulator against
 the host reference (`emu/tests/miiemu.sh`); its speed on the board is not
-measured. The picture is magnified by the
-window manager (`size` in the settings picks 1× or 2×; `--1x`..`--4x` to
-choose).
+measured. The picture is a canvas view of the machine's own size, drawn by the window manager at the
+window's size, box-filtered (`software/apps/common/picture.hpp`). Drag the frame to any size: the
+picture fits inside, centred, with its proportions kept; let go and the window shrinks round it.
+Ctrl+F11 / Ctrl+F12 step to the next whole size down / up (¼ to 4×); it never goes below ¼ or
+above 4×. It opens at the size it last had (`state.cfg` `main.w`/`main.h`), or with
+`--size=WxH`, `--size=I:O` (input to output pixels: `2:1` half, `1:3` three times) or
+`--size=auto` (the biggest whole size that fits the screen, 2× at most; also the first time). The texture is mii's own 560 × 192
+(double hi-res, 80 columns), the picture the Apple's 280 × 192: its pixels twice as tall as wide,
+so 2× (560 × 384) shows every dot.
 
 ## The ROMs and disks
 
