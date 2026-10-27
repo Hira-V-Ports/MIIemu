@@ -300,13 +300,10 @@ void release_all() {
     stick(0, false);
 }
 
+// A resize: the picture drawn at the largest whole scale that fits the window (magnify.hpp);
+// the canvas -- the machine's picture, its size -- is untouched.
 void resized(const usys::WmEvent& e) {
-    g_canvas = reinterpret_cast<u8*>(uintptr_t(e.a));
-    g_canvas_id = e.a;
-    g_stride = e.b & ~usys::WM_RESIZE_DONE;
-    g_cw = u32(e.x); g_ch = u32(e.y);
-    layout();
-    g_queued = 0; g_shown = -1;
+    g_mag = magnify::fit(g_win, g_w, g_h, e.x, e.y);
 }
 
 u32  g_due = 0;
@@ -432,7 +429,7 @@ bool open_window(const char* title, const ucfg::State& state, const Args& args) 
     g_h = g_large ? 384 : 192;
     req.w = g_w; req.h = g_h;
     req.bg = 0xFF000000u;
-    req.flags = usys::WM_INDEXED8 | usys::WM_FRAME_EVENTS | magnify::flag(g_mag);
+    req.flags = usys::WM_INDEXED8 | usys::WM_FRAME_EVENTS;
     req.buffers = kBuffers;
     if (have_geo) {
         ui::fit::Place p{-1, -1, i32(g_w * g_mag), i32(g_h * g_mag)};    // the window: magnified
@@ -446,6 +443,7 @@ bool open_window(const char* title, const ucfg::State& state, const Args& args) 
     } else {
         req.flags |= usys::WM_PLACE_AUTO;
     }
+    magnify::apply(req, g_mag);
     g_win = wm_create(&req);
     if (g_win < 0) { Line().s("miiemu: no window: ").d(g_win).out(); return false; }
     g_canvas = reinterpret_cast<u8*>(uintptr_t(req.canvas));
