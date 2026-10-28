@@ -49,10 +49,15 @@
 //   arrows         the //e's arrows         Enter         RETURN
 //   Backspace      left arrow               Delete        DELETE
 //   Esc            ESC                      Tab           TAB
-//   left Alt       Open Apple               right Alt, Windows   Closed Apple
-//   F12            Control-Reset            F11           power off and on
-//   keypad         the joystick (paddles 0 and 1; 0 or 5: button 0, . button 1)
-//   Pause          pause
+//   F11            power off and on         Pause         pause
+//
+// THE //e'S OWN KEYS AND ITS JOYSTICK are game controls (lib/libu/upadmap.hpp; docs/Gamepads.md
+// "MIIemu"): Open Apple and Closed Apple (the joystick's buttons 0 and 1, which they are wired to,
+// as Button 0 and Button 1 too), Control-Reset, the joystick's directions (each the paddle at its
+// end) and its X and Y as axes (a game controller's stick: the paddles anywhere between), bound
+// in /sd/config/MIIemu/controls.cfg over controls.base.cfg (left Alt, right Alt, F12; the keypad:
+// 8 2 4 6, 0 and . the buttons). Ctrl+F2 opens the system's dialog for them. A key bound to one is
+// the function's, not typed.
 //
 // Every 10 s it says what a display frame's emulation took; on closing, what
 // it measured.
@@ -61,6 +66,7 @@
 #include "ucfg.hpp"
 #include "hirav/miiv_api.h"
 #include "ui/fit.hpp"
+#include "upadmap.hpp"                     // the game controls (lib/libu)
 
 using namespace u;
 
@@ -107,7 +113,8 @@ u32  g_queued = 0;
 // State.
 bool g_paused = false;
 bool g_quit = false;
-u32  g_stick = 0;                          // the keypad: the kStick* held
+upadmap::Input* g_controls = nullptr;       // the //e's own keys and its joystick (game controls)
+upadmap::Edges  g_edges;
 
 // Measured.
 u32 g_frames = 0, g_pictures = 0, g_drops = 0, g_extra = 0, g_skipped = 0, g_late = 0;
@@ -185,8 +192,11 @@ void sound_out(u32 n, const i16* from) {
 // ---------------------------------------------------------------------------
 //  One display frame
 // ---------------------------------------------------------------------------
+void controls_frame();                     // (Keys, below)
+
 void run_frame() {
     const Clock t0 = clock();
+    controls_frame();                                  // the Apple keys, the joystick, Control-Reset
     miiv_frame(g_samples, int(g_per));
     picture();
     sound_out(g_per, g_samples);
@@ -205,33 +215,42 @@ void run_frame() {
 // ---------------------------------------------------------------------------
 //  Keys
 // ---------------------------------------------------------------------------
-// The joystick from the keypad (by position: USB usages, Num Lock on or off).
-constexpr u32 kStickUp = 1, kStickDown = 2, kStickLeft = 4, kStickRight = 8, kStickB0 = 16, kStickB1 = 32;
-u32 stick_bits(u32 code) {
-    switch (code) {
-    case usys::HID_KEY_KP_8: return kStickUp;                  // keypad 8
-    case usys::HID_KEY_KP_2: return kStickDown;                // keypad 2
-    case usys::HID_KEY_KP_4: return kStickLeft;                // keypad 4
-    case usys::HID_KEY_KP_6: return kStickRight;               // keypad 6
-    case usys::HID_KEY_KP_7: return kStickUp | kStickLeft;     // keypad 7
-    case usys::HID_KEY_KP_9: return kStickUp | kStickRight;    // keypad 9
-    case usys::HID_KEY_KP_1: return kStickDown | kStickLeft;   // keypad 1
-    case usys::HID_KEY_KP_3: return kStickDown | kStickRight;  // keypad 3
-    case usys::HID_KEY_KP_0: case usys::HID_KEY_KP_5: return kStickB0;       // keypad 0, 5
-    case usys::HID_KEY_KP_PERIOD: return kStickB1;                  // keypad .
-    }
-    return 0;
-}
+// The game controls: the Apple keys and buttons (button 0 or 1), Control-Reset, the joystick's
+// directions, and its axes.
+enum Kind : u8 { kButton, kReset, kDir, kAxis };
+struct Function { const char* name; Kind kind; u8 n; };   // n: the button; the direction (kStick*); the paddle
+constexpr u8 kStickUp = 1, kStickDown = 2, kStickLeft = 4, kStickRight = 8;
+constexpr Function kFunctions[] = {
+    {"Open Apple", kButton, 0}, {"Closed Apple", kButton, 1}, {"Control-Reset", kReset, 0},
+    {"Button 0", kButton, 0}, {"Button 1", kButton, 1},
+    {"Joystick up", kDir, kStickUp}, {"Joystick down", kDir, kStickDown},
+    {"Joystick left", kDir, kStickLeft}, {"Joystick right", kDir, kStickRight},
+    {"Joystick X:axis", kAxis, 0}, {"Joystick Y:axis", kAxis, 1},
+};
+constexpr u32 kFunctionCount = sizeof kFunctions / sizeof kFunctions[0];
 
-bool g_apple[2] = {};                      // Open, Closed Apple keys held
-void stick(u32 bits, bool down) {
-    g_stick = down ? g_stick | bits : g_stick & ~bits;
-    const int x = g_stick & kStickLeft ? 0 : g_stick & kStickRight ? 255 : 127;
-    const int y = g_stick & kStickUp ? 0 : g_stick & kStickDown ? 255 : 127;
-    miiv_paddle(0, x);
-    miiv_paddle(1, y);
-    miiv_button(0, (g_stick & kStickB0) || g_apple[0]);
-    miiv_button(1, (g_stick & kStickB1) || g_apple[1]);
+// Once a frame: Control-Reset when pressed; the buttons, and the paddles -- at an end while a
+// direction is held, else where the axis is (127, the middle, with none).
+void controls_frame() {
+    if (!g_controls) return;
+    g_controls->poll();
+    g_edges.each(*g_controls, 0, [](u32 f, bool down) {
+        if (down && kFunctions[f].kind == kReset) { miiv_reset(0); say("Control-Reset"); }
+    });
+    bool button[2] = {};
+    u8 dir = 0;
+    int paddle[2] = {127, 127};
+    for (u32 f = 0; f < kFunctionCount; ++f) {
+        const Function& fn = kFunctions[f];
+        if (fn.kind == kButton && g_controls->down(0, f)) button[fn.n] = true;
+        else if (fn.kind == kDir && g_controls->down(0, f)) dir |= fn.n;
+        else if (fn.kind == kAxis) paddle[fn.n] = int((g_controls->axis(0, f) + 32768) * 255 / 65535);
+    }
+    g_controls->end_frame();
+    miiv_paddle(0, dir & kStickLeft ? 0 : dir & kStickRight ? 255 : paddle[0]);
+    miiv_paddle(1, dir & kStickUp ? 0 : dir & kStickDown ? 255 : paddle[1]);
+    miiv_button(0, button[0]);
+    miiv_button(1, button[1]);
 }
 
 // A named key's ASCII; 0 for one that has none.
@@ -252,16 +271,15 @@ int named(u32 key) {
 
 void key(const usys::WmEvent& e) {
     if (g_pic.key(e)) return;                         // Ctrl+F11 / Ctrl+F12: the next whole size (picture.hpp)
+    if (upadmap::dialog_key(e)) {                     // Ctrl+F2: the game controls' dialog
+        if (g_controls && g_controls->open_dialog("MIIemu", nullptr, 0) <= 0) say("the controls dialog would not start");
+        return;
+    }
+    if (g_controls) g_controls->key(e);
     using namespace usys;
     const bool down = e.y & KEY_PRESSED;
     const u32 code = usys::key_usage(e.a);
-    if (u32 bits = stick_bits(code)) { stick(bits, down); return; }
-    // the Apple keys: held, not typed
-    if (e.x == KEY_LALT || e.x == KEY_RALT || e.x == KEY_LGUI || e.x == KEY_RGUI) {
-        g_apple[e.x == KEY_LALT ? 0 : 1] = down;
-        stick(0, false);
-        return;
-    }
+    if (g_controls && g_controls->key_bound(0, u8(code))) return;   // a function's key (controls_frame)
     if (!down) return;                    // the //e repeats as the host's keyboard does
     if (e.x == KEY_PAUSE) {
         if (e.y & KEY_REPEAT) return;
@@ -269,7 +287,6 @@ void key(const usys::WmEvent& e) {
         say(g_paused ? "paused" : "running");
         return;
     }
-    if (e.x == KEY_F12) { if (!(e.y & KEY_REPEAT)) { miiv_reset(0); say("Control-Reset"); } return; }
     if (e.x == KEY_F11) { if (!(e.y & KEY_REPEAT)) { miiv_reset(1); say("power off and on"); } return; }
     if (e.x) { if (const int a = named(u32(e.x))) miiv_key(a); return; }
     u32 ch = e.b;
@@ -279,9 +296,8 @@ void key(const usys::WmEvent& e) {
 }
 
 void release_all() {
-    g_apple[0] = g_apple[1] = false;
-    g_stick = 0;
-    stick(0, false);
+    if (g_controls) g_controls->all_up();
+    g_edges.release(0, [](u32, bool) {});
 }
 
 u32  g_due = 0;
@@ -464,6 +480,17 @@ int umain(const Args& args) {
     g_config.get("verbose", verbose, sizeof verbose);
     // the ROMs stay: the machine reads them where they are
     if (miiv_init(rom_size == 32768 ? rom + 16384 : rom, video, disk2, say, verbose[0] == 'y')) return 1;
+    {
+        // The game controls: controls.cfg beside the settings, over its base (upadmap).
+        static char name[96], cpath[kPath];
+        static const char* names[kFunctionCount];
+        for (u32 f = 0; f < kFunctionCount; ++f) names[f] = kFunctions[f].name;
+        ucfg::app_name(args, name, sizeof name);
+        cat(cpath, kPath, "/sd/config/", name, "/controls.cfg");
+        g_controls = new upadmap::Input();
+        g_controls->begin(cpath, names, kFunctionCount, 1);
+        if (!g_controls->load()) Line().s("miiemu: controls: neither ").s(cpath).s(" nor its .base.cfg").out();
+    }
 
     static char paths[2][kPath];
     char title[usys::kTitleMax] = "MIIemu";

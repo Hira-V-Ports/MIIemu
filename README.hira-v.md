@@ -39,6 +39,14 @@ above 4×. It opens at the size it last had (`state.cfg` `main.w`/`main.h`), or 
 (double hi-res, 80 columns), the picture the Apple's 280 × 192: its pixels twice as tall as wide,
 so 2× (560 × 384) shows every dot.
 
+## The keyboard and the joystick
+
+The //e types characters, as its own keyboard makes them (`miiemu.cpp`). Its own keys and its
+joystick are game controls (docs/Gamepads.md, "MIIemu"): Open Apple and Closed Apple (wired to the
+joystick's buttons 0 and 1, which are functions of their own too), Control-Reset, the joystick's
+four directions, and its X and Y as axes for a game controller's stick, bound in `controls.cfg`
+(defaults: left Alt, right Alt, F12, the keypad); Ctrl+F2 opens the dialog.
+
 ## The ROMs and disks
 
 None are in the repo (`.gitignore`). In a `roms` folder
