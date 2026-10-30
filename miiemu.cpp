@@ -31,7 +31,7 @@
 // THE CLOCK. The //e makes 59.92 pictures a second; here one a display frame,
 // 60.000 (mii's video frame: 17030 cycles, so 0.1% fast). The speaker is
 // made against the CPU's cycles, exactly 800 samples a video frame -- what the
-// audio service plays a display frame. The window asks for WM_EV_FRAME, one a
+// Audio Service plays a display frame. The window asks for WM_EV_FRAME, one a
 // display frame: the display is the clock, as in QuickNES.app.
 //
 // THE PICTURE is mii's own (colour NTSC, double hi-res, 80 columns), 560 x

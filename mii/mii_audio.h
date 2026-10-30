@@ -14,7 +14,7 @@
 
 #if defined( HIRAV )
 /* Hira-V: 48 kHz, and exactly 800 samples a video frame (17030 cycles: 192
- * lines of 65, and the vertical blank's 4550) -- what the audio service takes
+ * lines of 65, and the vertical blank's 4550) -- what the Audio Service takes
  * a display frame, the Apple's frame being run one a display frame. */
 #define MII_AUDIO_FREQ			(48000)
 #define MII_AUDIO_FRAME_CYCLES	17030
