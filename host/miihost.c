@@ -105,6 +105,12 @@ int main(int argc, char ** argv)
 	}
 	miiv_start();
 	miiv_palette(s_pal);
+	// The joystick at rest, as the app holds it every frame (miiemu.cpp's controls_frame: the
+	// paddles 127, the middle, with no axis or direction held). mii's own start is 0 -- a stick
+	// pushed up and left -- and a game that reads the paddles takes a different time to read
+	// 0 than 127: its frames drew lines a moment apart from the app's.
+	miiv_paddle(0, 127);
+	miiv_paddle(1, 127);
 	if (getenv("MIIHOST_PLUS")) miiv_type(getenv("MIIHOST_PLUS"), 300);
 	const int small = getenv("MIIHOST_RGB") && !strcmp(getenv("MIIHOST_RGB"), "small");
 
