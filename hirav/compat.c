@@ -15,8 +15,8 @@
 //     ctime (the tracer's).
 //   - newlib's _ctype_ (tolower, isupper ...) and _impure_ptr (stdout and
 //     stderr are read from it before the call).
-//   - libgcc's 64-bit helpers: division (its version reads __clz_tab
-//     absolutely), float <-> 64-bit integer conversions, ffs, bswap.
+//   - libgcc's float <-> 64-bit integer conversions. (Its integer helpers --
+//     division, ffs, bswap ... -- are lib/libu/bigint.cpp's, in every program.)
 //
 // Built with -fno-builtin and no loop-pattern distribution, so these loops
 // stay loops rather than becoming calls to themselves.
@@ -352,7 +352,7 @@ __attribute__((constructor)) static void make_ctype(void)
  *  libgcc's 64-bit helpers
  */
 
-// 64-bit division (__udivdi3 and its kin): user/div64.cpp, linked into every program.
+// 64-bit division (__udivdi3 and its kin): lib/libu/div64.cpp, linked into every program.
 
 
 // float <-> 64-bit integers, through double and two 32-bit halves (the A25's
@@ -381,23 +381,5 @@ float __floatundisf(unsigned long long u)
 	return (float)((double)(uint32_t)(u >> 32) * 4294967296.0 + (double)(uint32_t)u);
 }
 
-int __ffssi2(unsigned x)
-{
-	if (!x) return 0;
-	int n = 1;
-	while (!(x & 1)) { x >>= 1; n++; }
-	return n;
-}
-int __ffsdi2(unsigned long long x)
-{
-	if ((uint32_t)x) return __ffssi2((uint32_t)x);
-	if (x >> 32) return 32 + __ffssi2((uint32_t)(x >> 32));
-	return 0;
-}
-
-unsigned long long __bswapdi2(unsigned long long x)
-{
-	unsigned long long r = 0;
-	for (int i = 0; i < 8; i++) { r = (r << 8) | (x & 0xff); x >>= 8; }
-	return r;
-}
+// ffs and bswap (__ffssi2, __ffsdi2, __bswapdi2): lib/libu/bigint.cpp, linked into every program
+// (with the core's own instructions where it has them).
