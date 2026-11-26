@@ -355,31 +355,8 @@ __attribute__((constructor)) static void make_ctype(void)
 // 64-bit division (__udivdi3 and its kin): lib/libu/div64.cpp, linked into every program.
 
 
-// float <-> 64-bit integers, through double and two 32-bit halves (the A25's
-// own conversions do 32 bits)
-unsigned long long __fixunssfdi(float a)
-{
-	const double d = a;
-	if (!(d > 0)) return 0;
-	const uint32_t hi = (uint32_t)(d / 4294967296.0);
-	const uint32_t lo = (uint32_t)(d - (double)hi * 4294967296.0);
-	return ((unsigned long long)hi << 32) | lo;
-}
-long long __fixsfdi(float a)
-{
-	return a < 0 ? -(long long)__fixunssfdi(-a) : (long long)__fixunssfdi(a);
-}
-float __floatdisf(long long a)
-{
-	const int neg = a < 0;
-	const unsigned long long u = neg ? 0ull - (unsigned long long)a : (unsigned long long)a;
-	const double d = (double)(uint32_t)(u >> 32) * 4294967296.0 + (double)(uint32_t)u;
-	return (float)(neg ? -d : d);
-}
-float __floatundisf(unsigned long long u)
-{
-	return (float)((double)(uint32_t)(u >> 32) * 4294967296.0 + (double)(uint32_t)u);
-}
+// (float <-> 64-bit integers: libbigint.a's, lib/libu/fp64conv.cpp -- one rounding, where these went through a
+// double and rounded twice.)
 
 // ffs and bswap (__ffssi2, __ffsdi2, __bswapdi2): lib/libu/bigint.cpp, linked into every program
 // (with the core's own instructions where it has them).
