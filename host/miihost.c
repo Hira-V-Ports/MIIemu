@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // miihost.c -- MIIemu.app's machine built for the host: the reference the
 // app's pictures and sound are held to (Hira-V; not part of mii). The same
 // core and glue (hirav/glue.c) as the app, run the way the app runs them: a

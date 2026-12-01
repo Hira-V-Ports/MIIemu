@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // glue.c -- the Apple //e around mii's core, for Hira-V (Hira-V; not part of
 // mii). It takes the place of mii's own frontend (ui_gl/: X11, OpenGL, ALSA,
 // a thread that runs the CPU against a timer) and of its compiled-in ROMs

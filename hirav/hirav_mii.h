@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 #pragma once
 // hirav_mii.h -- included first in every unit of mii's (-include; Hira-V, not
 // part of mii). mii is written for glibc; newlib differs in three places:
