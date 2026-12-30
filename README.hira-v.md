@@ -50,10 +50,10 @@ four directions, and its X and Y as axes for a game controller's stick, bound in
 ## The ROMs and disks
 
 None are in the repo (`.gitignore`). In a `roms` folder
-(`/net/data/roms/apple2/`, `/sd/data/roms/apple2/`): `apple2e_enhanced.rom` (16 KiB; or `apple2e.rom`,
+(`/net/data/roms/apple2/`, `/local/disks/sys/data/roms/apple2/`): `apple2e_enhanced.rom` (16 KiB; or `apple2e.rom`,
 32 KiB, its second half), `Apple2e_Enhanced_Video.rom` (4 KiB) and
 `disk2_16sec.fw` (256 bytes). AppleWin's names. Disks in a `disks` folder
-(`/net/data/assets/apple2/`, `/sd/data/assets/apple2/`): `MIIemu.app dos33` boots `dos33.dsk`;
+(`/net/data/assets/apple2/`, `/local/disks/sys/data/assets/apple2/`): `MIIemu.app dos33` boots `dos33.dsk`;
 `MIIemu.app Games.po +Q` types `Q` five seconds in.
 
 ## Changes to the core

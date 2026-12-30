@@ -27,10 +27,12 @@
 // (disk2_16sec.fw, 256 bytes). Apple's, and not free to give away: put them
 // in a `roms` folder.
 //
-// THE SETTINGS, /sd/config/MIIemu/app.cfg over app.base.cfg (ucfg):
+// THE SETTINGS, /local/disks/sys/config/MIIemu/app.cfg over app.base.cfg (ucfg):
 //
-//   roms = /sd/data/roms/apple2/     where the ROMs are; one line a folder, in order
-//   disks = /sd/data/assets/apple2/  where a bare disk name is looked for; likewise
+//   roms = /local/disks/sys/data/roms/apple2/     where the ROMs are; one line a folder, in order
+//                                                 unset: roms/apple2/ in each data folder (SYS_DIR)
+//   disks = /local/disks/sys/data/assets/apple2/  where a bare disk name is looked for; likewise
+//                                                 unset: assets/apple2/ in each data folder (SYS_DIR)
 //
 // THE CLOCK. The //e makes 59.92 pictures a second; here one a display frame,
 // 60.000 (mii's video frame: 17030 cycles, so 0.1% fast). The speaker is
@@ -59,7 +61,7 @@
 // "MIIemu"): Open Apple and Closed Apple (the joystick's buttons 0 and 1, which they are wired to,
 // as Button 0 and Button 1 too), Control-Reset, the joystick's directions (each the paddle at its
 // end) and its X and Y as axes (a game controller's stick: the paddles anywhere between), bound
-// in /sd/config/MIIemu/controls.cfg over controls.base.cfg (left Alt, right Alt, F12; the keypad:
+// in /local/disks/sys/config/MIIemu/controls.cfg over controls.base.cfg (left Alt, right Alt, F12; the keypad:
 // 8 2 4 6, 0 and . the buttons). Ctrl+F2 opens the system's dialog for them. A key bound to one is
 // the function's, not typed.
 //
@@ -366,16 +368,12 @@ void join(char* d, u32 cap, const char* dir, const char* name, const char* ext =
     cat(d + u::strlen(d), cap - u::strlen(d), ext);
 }
 
-ucfg::Cfg g_config;                         // /sd/config/MIIemu/app[.base].cfg
-
-template <class F> void each_folder(const char* key, const char* d1, const char* d2, F&& look) {
-    if (g_config.each(key, [&](const char* dir, u32) { look(dir); }) == 0) { look(d1); look(d2); }
-}
+ucfg::Cfg g_config;                         // config/MIIemu/app[.base].cfg
 
 // A ROM by one of its names, `size` bytes (or `alt` bytes, for apple2e.rom).
 u8* load_rom(const char* const* names, u32 size, u32 alt, u32* got_size, const char* what, bool needed) {
     u8* found = nullptr;
-    each_folder("roms", "/net/data/roms/apple2/", "/sd/data/roms/apple2/", [&](const char* dir) {
+    ucfg::each_folder(g_config, "roms", usys::DIR_DATA, "roms/apple2/", [&](const char* dir) {
         for (const char* const* n = names; *n && !found; ++n) {
             char path[kPath];
             join(path, kPath, dir, *n);
@@ -394,7 +392,7 @@ u8* load_rom(const char* const* names, u32 size, u32 alt, u32* got_size, const c
 bool find(const char* arg, char* path) {
     if (has_slash(arg)) { cat(path, kPath, arg); return exists(path); }
     bool found = false;
-    each_folder("disks", "/net/data/assets/apple2/", "/sd/data/assets/apple2/", [&](const char* dir) {
+    ucfg::each_folder(g_config, "disks", usys::DIR_DATA, "assets/apple2/", [&](const char* dir) {
         if (found) return;
         for (const char* ext : { "", ".dsk", ".po", ".woz", ".nib", ".do", ".2mg", ".hdv" }) {
             join(path, kPath, dir, arg, ext);
@@ -475,11 +473,10 @@ int umain(const Args& args) {
     if (miiv_init(rom_size == 32768 ? rom + 16384 : rom, video, disk2, say, verbose[0] == 'y')) return 1;
     {
         // The game controls: controls.cfg beside the settings, over its base (upadmap).
-        static char name[96], cpath[kPath];
+        static char cpath[kPath];
         static const char* names[kFunctionCount];
         for (u32 f = 0; f < kFunctionCount; ++f) names[f] = kFunctions[f].name;
-        ucfg::app_name(args, name, sizeof name);
-        cat(cpath, kPath, "/sd/config/", name, "/controls.cfg");
+        if (!u::dir_path(usys::DIR_CONFIG, usys::DIR_APP | usys::DIR_WRITE, "controls.cfg", cpath, kPath)) cpath[0] = 0;
         g_controls = new upadmap::Input();
         g_controls->begin(cpath, names, kFunctionCount, 1);
         if (!g_controls->load()) Line().s("miiemu: controls: neither ").s(cpath).s(" nor its .base.cfg").out();

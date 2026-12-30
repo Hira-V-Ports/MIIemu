@@ -63,8 +63,8 @@ Built for every Hira-V machine (`DYN_APPS` in Hira-V's `software/Makefile`): the
 
 The //e's ROMs and the Disk II's, under AppleWin's names (`apple2e_enhanced.rom` or
 `apple2e.rom`, `Apple2e_Enhanced_Video.rom`, `disk2_16sec.fw`), in the settings' `roms` folders:
-`/net/data/roms/apple2/`, then `/sd/data/roms/apple2/`. Disk images (`.dsk`, `.po`, `.woz`, ...) in
-the `disks` folders: `/net/data/assets/apple2/`, then `/sd/data/assets/apple2/`. None are in this
+`/net/data/roms/apple2/`, then `/local/disks/sys/data/roms/apple2/`. Disk images (`.dsk`, `.po`, `.woz`, ...) in
+the `disks` folders: `/net/data/assets/apple2/`, then `/local/disks/sys/data/assets/apple2/`. None are in this
 repository (`.gitignore` keeps out `roms/` and the image formats).
 
 ROMs, disk images and game data are never committed to this repository.
@@ -87,7 +87,7 @@ MIIemu dos33 +RUN HELLO|     ...and everything after the + typed (| a RETURN)
 
 ### Settings
 
-`/sd/config/MIIemu/app.cfg` over `app.base.cfg`: `roms` (folders the //e's ROMs and the Disk II's
+`/local/disks/sys/config/MIIemu/app.cfg` over `app.base.cfg`: `roms` (folders the //e's ROMs and the Disk II's
 are looked for in), `disks` (folders a bare disk name is looked for in).
 
 ### The keyboard
@@ -99,7 +99,7 @@ TAB.
 ### The controls
 
 The //e's own keys and its joystick are game controls (Hira-V's docs/Gamepads.md, "MIIemu"), each bound to
-keys and/or a game controller's controls, in `/sd/config/MIIemu/controls.cfg` over
+keys and/or a game controller's controls, in `/local/disks/sys/config/MIIemu/controls.cfg` over
 `controls.base.cfg`. **Ctrl+F2** opens the Controls dialog. A key bound to a function is the
 function's, not typed.
 
